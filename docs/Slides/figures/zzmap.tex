@@ -1,0 +1,19 @@
+% Feature map and kernel circuit (quantikz). Included from main.tex with \input.
+% Matches Qiskit's zz_feature_map(4, reps, entanglement="linear").
+\begin{tabular}{@{}c@{}}
+\textbf{(a)} Feature map $U(x)$ \\[2pt]
+\begin{quantikz}[row sep={0.62cm,between origins}, column sep=0.22cm, font=\footnotesize]
+\lstick{$q_1$} & \gate{H}\gategroup[4,steps=5,style={dashed,rounded corners,inner xsep=2pt,inner ysep=1pt},
+    label style={label position=below, anchor=north, yshift=-0.15cm}]{repeated $r \in \{1, 2\}$ times}
+               & \gate{P(2x_1)} & \gate[2]{\Phi_{12}} & & & \\
+\lstick{$q_2$} & \gate{H} & \gate{P(2x_2)} & & \gate[2]{\Phi_{23}} & & \\
+\lstick{$q_3$} & \gate{H} & \gate{P(2x_3)} & & & \gate[2]{\Phi_{34}} & \\
+\lstick{$q_4$} & \gate{H} & \gate{P(2x_4)} & & & &
+\end{quantikz}
+\\[14pt]
+\textbf{(b)} Kernel entry $k(x, x')$ \\[2pt]
+\begin{quantikz}[column sep=0.3cm, font=\footnotesize]
+\lstick{$|0\rangle^{\otimes 4}$} & \qwbundle{} & \gate{U(x)} & \gate{U(x')^{\dagger}} & \meter{}
+  \rstick{$k(x, x') = P(0000)$}
+\end{quantikz}
+\end{tabular}

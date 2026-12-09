@@ -1,0 +1,91 @@
+% Pipeline diagram for the Methods section (TikZ). Included from main.tex with \input.
+% Needs: \usepackage{tikz}, \usetikzlibrary{arrows.meta,fit,calc}, and colors qblue, ink, muted.
+\begin{tikzpicture}[
+    font=\footnotesize,
+    >={Stealth[length=4pt]},
+    every node/.style={align=center},
+    box/.style={draw=ink!55, rounded corners=2pt, inner sep=3pt, fill=white,
+                minimum height=1.05cm, text width=#1},
+    box/.default=3.2cm,
+    quantum/.style={fill=qblue!13, draw=qblue!80},
+    classic/.style={fill=black!5},
+    model/.style={draw=ink!55, rounded corners=2pt, inner sep=2pt, text width=1.13cm,
+                  minimum height=0.8cm, font=\scriptsize},
+    tag/.style={font=\scriptsize\itshape, text=muted},
+    flow/.style={->, draw=ink!70, line width=0.6pt},
+    line/.style={draw=ink!70, line width=0.6pt},
+]
+
+% ---------------- Column 1: data ----------------
+\node[box] (nhanes) at (1.3, 0)
+  {\textbf{NHANES}\\\textbf{2017--March 2020}\\8,965 PHQ-9 records};
+\node[box] (label) at (1.3, -1.75)
+  {\textbf{Label}\\PHQ-9 total $\geq$ 10\\(all nine items answered)};
+\node[box] (sample) at (1.3, -3.5)
+  {\textbf{Adults 20+}\\$n$ = 7,888 (9.2\% positive)\\30 predictors, no labs};
+\draw[flow] (nhanes) -- (label);
+\draw[flow] (label) -- (sample);
+
+% ---------------- Column 2: split and preprocess ----------------
+\node[box] (split) at (5.5, 0)
+  {\textbf{Split}\\train: 2,000 rows,\\the same for every model\\test: $\sim$1,580 rows,\\9\% positive};
+\node[box] (prep) at (5.5, -2.3)
+  {\textbf{Preprocess}\\fit on training rows only:\\impute, one-hot encode,\\standardize};
+\draw[flow] (split) -- (prep);
+
+% ---------------- Column 3: two branches of models ----------------
+\node[box=3.75cm, quantum] (pca) at (9.85, 0)
+  {\textbf{4 principal components}\\scaled to $[0, s]$\\$\rightarrow$ one angle per qubit};
+\node[model, quantum, line width=0.9pt] (qsvc) at (8.55, -1.45) {\textbf{QSVC}\\(ZZ map)};
+\node[model, classic] (rbf)  at (9.85, -1.45) {RBF\\SVM};
+\node[model, classic] (lr4)  at (11.15, -1.45) {Logistic\\regression};
+
+\node[box=3.75cm, classic] (all) at (9.85, -2.8)
+  {\textbf{All 30 predictors}};
+\node[model, classic] (lr30) at (8.55, -4.1) {Logistic\\regression};
+\node[model, classic] (rf)   at (9.85, -4.1) {Random\\forest};
+\node[model, classic] (gb)   at (11.15, -4.1) {Gradient\\boosting};
+
+\foreach \m in {qsvc, rbf, lr4} \draw[flow] (pca.south -| \m) -- (\m);
+\foreach \m in {lr30, rf, gb}   \draw[flow] (all.south -| \m) -- (\m);
+
+% preprocess feeds both branches
+\coordinate (fork) at ($(prep.east)+(0.3,0)$);
+\draw[line] (prep.east) -- (fork);
+\draw[flow] (fork) |- (pca.west);
+\draw[flow] (fork) |- (all.west);
+
+% ---------------- Column 4: tune, score ----------------
+\node[box] (tune) at (14.55, 0)
+  {\textbf{Tune each model}\\inner 3-fold CV\\on AUROC,\\balanced class weights};
+\node[box] (score) at (14.55, -2.8)
+  {\textbf{Score the test fold}\\AUROC, F1, balanced acc.,\\precision, recall};
+\draw[flow] (tune) -- (score);
+
+% both model rows feed tuning through one bus line
+\coordinate (bus) at ($(lr4.east)+(0.4,0)$);
+\draw[line] (lr4.east) -- (bus);
+\draw[line] (gb.east) -- (gb.east -| bus) -- (bus);
+\draw[flow] (bus) |- (tune.west);
+
+% ---------------- The per-fold loop ----------------
+\node[draw=muted, dashed, rounded corners=4pt, inner sep=6pt,
+      fit=(split)(prep)(pca)(gb)(lr30)(tune)(score)] (loop) {};
+\node[tag, anchor=south west, inner sep=2pt] at (loop.north west)
+  {repeated in each of 15 folds (stratified 5-fold CV $\times$ 3 repeats)};
+
+\draw[flow] (sample.east) -- ++(0.3,0) |- (split.west);
+
+% ---------------- After the loop ----------------
+\node[box, anchor=north] (compare) at ($(loop.south -| score)+(0,-0.35)$)
+  {\textbf{Compare across folds}\\corrected paired $t$-test\\and equivalence test};
+\draw[flow] (score) -- (compare);
+
+\path let \p1 = (loop.south west), \p2 = (compare.north west) in
+  node[box=\x2-\x1-0.55cm, quantum, anchor=north west, minimum height=1.2cm] (abl)
+  at (\x1, \y2)
+  {\textbf{Quantum ablations on the QSVC}\\[1pt]
+   no entanglement (product-state map) \quad$\cdot$\quad 1,024 measurement shots\\
+   simulated gate noise (small folds) \quad$\cdot$\quad IBM \texttt{ibm\_fez} hardware};
+
+\end{tikzpicture}
